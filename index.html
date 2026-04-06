@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Food Donation</title>
+    <style>
+        body {
+            font-family: Arial;
+            margin: 20px;
+            background: #f5f5f5;
+        }
+
+        h2 {
+            color: #333;
+        }
+
+        .card {
+            background: white;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        button {
+            margin-top: 5px;
+            padding: 5px 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Login</h2>
+<input id="username" placeholder="username">
+<input id="password" type="password" placeholder="password">
+<button onclick="login()">Login</button>
+
+<hr>
+
+<h2>Create Food (Donor)</h2>
+<input id="title" placeholder="Food name">
+<input id="qty" placeholder="Quantity">
+<button onclick="createFood()">Create</button>
+
+<hr>
+
+<h2>Available Food</h2>
+<button onclick="getFood()">Refresh</button>
+<div id="foodList"></div>
+
+<hr>
+
+<h2>My Requests</h2>
+<button onclick="loadRequests()">Load Requests</button>
+<div id="requestList"></div>
+
+<script>
+
+let token = "";
+
+// LOGIN
+async function login() {
+    let res = await fetch("http://127.0.0.1:8000/api/auth/login/", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+            username: username.value,
+            password: password.value
+        })
+    });
+
+    let data = await res.json();
+    token = data.access;
+
+    alert("Logged in as " + data.role);
+}
+
+// CREATE FOOD
+async function createFood() {
+    let res = await fetch("http://127.0.0.1:8000/api/food/create/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({
+            title: title.value,
+            description: "Test",
+            quantity: qty.value,
+            expiry_time: "2026-04-07T12:00:00Z",
+            location: "Pune"
+        })
+    });
+
+    console.log(await res.json());
+}
+
+// LOAD FOOD
+async function getFood() {
+    let res = await fetch("http://127.0.0.1:8000/api/food/all/", {
+        headers: {
+            "Authorization": "Bearer " + token
+        }
+    });
+
+    let data = await res.json();
+    let container = document.getElementById("foodList");
+    container.innerHTML = "";
+
+    data.forEach(f => {
+        let div = document.createElement("div");
+        div.className = "card";
+
+        div.innerHTML = `
+            <b>${f.title}</b><br>
+            Qty: ${f.quantity}<br>
+            ID: ${f.id}<br>
+            <button onclick="requestFood(${f.id})">Request</button>
+        `;
+
+        container.appendChild(div);
+    });
+}
+
+// REQUEST FOOD
+async function requestFood(foodId) {
+    let res = await fetch("http://127.0.0.1:8000/api/request/create/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({
+            food: foodId
+        })
+    });
+
+    console.log(await res.json());
+}
+
+// LOAD REQUESTS
+async function loadRequests() {
+    let res = await fetch("http://127.0.0.1:8000/api/request/all/", {
+        headers: {
+            "Authorization": "Bearer " + token
+        }
+    });
+
+    let data = await res.json();
+    console.log(data);  // 🔥 ADD THIS
+
+    let container = document.getElementById("requestList");
+    container.innerHTML = "";
+
+    if (!Array.isArray(data)) {
+        alert("Error: " + JSON.stringify(data));
+        return;
+    }
+
+    data.forEach(r => {
+        let div = document.createElement("div");
+        div.className = "card";
+
+        div.innerHTML = `
+            <b>Request ID:</b> ${r.id}<br>
+            Food: ${r.food_title}<br>
+            Status: ${r.status}<br>
+
+            <button onclick="acceptRequest(${r.id})">Accept</button>
+            <button onclick="pickFood(${r.id})">Pick</button>
+        `;
+
+        container.appendChild(div);
+    });
+}
+
+// ACCEPT REQUEST
+async function acceptRequest(id) {
+    await fetch("http://127.0.0.1:8000/api/request/accept/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ request_id: id })
+    });
+}
+
+// PICK FOOD
+async function pickFood(id) {
+    await fetch("http://127.0.0.1:8000/api/request/picked/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({ request_id: id })
+    });
+}
+
+</script>
+
+</body>
+</html>
